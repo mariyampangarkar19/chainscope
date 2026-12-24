@@ -1,59 +1,94 @@
 # ChainScope
 
-A Solana data and intelligence platform. ChainScope ingests wallet and transaction data, normalises it, profiles how wallets behave, flags anomalies, and explains each flag in plain language with the transactions behind it.
+**Read any Solana transaction in plain English.**
 
-> **Status:** in design (Nov 2026). This README is the build plan; sections fill in as each phase ships.
+Block explorers show what the chain stores: base58 hashes, program IDs, token accounts and instruction data. ChainScope shows what a person wants to know: who paid, what moved, and what each step did.
 
-## What it does
+![ChainScope explaining a swap](docs/screenshots/swap.png)
 
-| Feature | Detail |
+> **Status:** stage 1 foundation (Dec 2026). The transaction reader works against live Solana data and three offline demos. See [Roadmap](#roadmap).
+
+## What it does today
+
+| | |
 |---|---|
-| **Track** | Add a wallet or program; ChainScope backfills its history and streams new activity |
-| **Normalise** | Raw transactions become typed events: transfers, swaps and program calls, with USD values |
-| **Profile** | Activity over time, counterparties, token mix and behaviour features per wallet |
-| **Graph** | Who sent what to whom, as an explorable flow graph |
-| **Detect** | Volume spikes, new-counterparty bursts, peel chains and mixer-like patterns |
-| **Screen** | Counterparties matched against published sanctioned address lists |
-| **Explain** | Every flag comes with a plain-language reason that cites its transactions |
+| **One sentence first** | Every transaction opens with what happened: *"You swapped 1 SOL for 187.42 USDC on Jupiter Aggregator v6."* |
+| **What changed** | Net gains and losses per wallet, read from the balances before and after, so it works even for programs ChainScope can't decode yet |
+| **Step by step** | Each instruction as a sentence, with the inner steps one program asked of another |
+| **Names, not hashes** | Known programs and tokens are named; token accounts read as *"your USDC account"*; addresses are short and one click to copy |
+| **Jargon explained** | Slot, fee payer, compute units, token account and more show a plain definition on hover or tap |
+| **Failures explained** | Which step failed and why (*"Step 6 failed: Slippage tolerance exceeded"*), and a note that nothing moved |
+| **Read from any side** | Open a transaction from a wallet's activity list and "You" becomes that wallet |
+| **Raw data one click away** | Program logs and the full JSON stay available, folded away |
 
-## Architecture
+## Run it
 
-```mermaid
-flowchart LR
-    RPC[Solana RPC<br/>backfill + webhooks] --> I[Ingestor]
-    I --> RAW[(Raw transactions)]
-    RAW --> N[Normaliser<br/>typed events, prices]
-    N --> W[(Postgres warehouse)]
-    W --> F[Feature jobs]
-    F --> D[Detectors<br/>rules + Isolation Forest]
-    W --> S[Screening matcher]
-    D & S --> A[Alerts]
-    A --> E[Explainer, LLM]
-    W & A & E --> API[FastAPI]
-    API --> UI[Dashboard]
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
 ```
 
-## Phases
+No keys or accounts needed. It uses the public Solana RPC, which is free but rate limited. To use a provider key (Helius, QuickNode and others have free tiers), copy `web/.env.example` to `web/.env.local` and fill in the URL.
 
-- [ ] **1. Ingest and normalise:** backfill, streaming, idempotent writes, typed events
-- [ ] **2. Profiles and API:** wallet features, flow graph, FastAPI endpoints
-- [ ] **3. Detection:** anomaly detectors, screening, explained alerts
-- [ ] **4. Dashboard and deploy**
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local dev server with hot reload |
+| `npm test` | Unit tests for the decoder (Vitest) |
+| `npm run lint` / `npm run typecheck` | Oxlint and TypeScript |
+| `npm run build` | Static site in `web/dist` |
 
-## Evals
-
-- Synthetic anomalies injected into real history: precision and recall per detector
-- Explanation faithfulness: every number in an explanation must match the data
-
-## Scope and limits
-
-ChainScope tracks a chosen set of wallets and programs, not the whole chain. It reads public chain data only and never holds keys or funds. A flag is a prompt to look closer, not an accusation.
+Try the demos on the home page, or paste any mainnet signature.
 
 ## Stack
 
-Python · FastAPI · Postgres · DuckDB · scikit-learn · Claude API · Next.js · Docker · GitHub Actions
+Chosen to be free to run and fast to build on.
 
-Architecture, repository structure and database plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+| Piece | Choice | Why |
+|---|---|---|
+| App | Vite, React 19, TypeScript | Fast builds, typed end to end |
+| Styling | Tailwind CSS v4 | No component library to fight |
+| Data | Solana JSON-RPC (`jsonParsed`) called from the browser | No backend and no database for stage 1 |
+| Decoding | Plain TypeScript, pure functions | Easy to test with fixtures, no SDK weight |
+| Tests | Vitest | Same config as Vite |
+| Hosting | GitHub Pages (static) | Free; hash routing means no server config |
+| CI | GitHub Actions | Lint, typecheck, test and build on every PR |
+
+## Project layout
+
+```
+web/
+  src/
+    app/            # routing, layout, URL state (network), async hook
+    pages/          # Home, Transaction, Address, NotFound
+    components/
+      tx/           # Summary, What changed, Step by step, Details, Accounts, Technical view
+      ui/           # Card, Badge, AddressChip, Term (glossary tooltip), CopyButton, states
+    lib/
+      solana/       # RPC client and response types
+      decode/       # raw transaction -> readable story (the core)
+      registry/     # known programs and tokens
+      format/       # amounts (bigint, no floats), addresses, time
+      glossary.ts   # plain definitions for jargon
+    fixtures/       # offline demo transactions in real RPC format
+docs/
+  ARCHITECTURE.md
+  decisions/        # short records of why things are the way they are
+```
+
+## Roadmap
+
+- [x] **1. Readable transactions:** summary sentence, balance changes, steps, glossary, failures, address activity
+- [ ] **2. Wider coverage:** token names from on-chain metadata, decoders for Jupiter routes, Raydium, Orca, NFTs and staking, USD values
+- [ ] **3. Wallet story:** a wallet's history as a readable feed with filters, counterparties named, CSV export
+- [ ] **4. Ask about it:** optional LLM explanation that may only restate computed numbers, checked by code
+- [ ] **5. Watch and flag:** tracked wallets, unusual-activity flags with the transactions behind them
+
+## Scope and limits
+
+ChainScope reads public chain data only. It never asks for keys and never moves funds. Its sentences are a reading aid: the raw data is always one click away for anyone who wants to check.
+
+Architecture and design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ---
 Mariyam Pangarkar · [LinkedIn](https://linkedin.com/in/mariyam-pangarkar) · [Portfolio](https://mariyampangarkar19.github.io)
