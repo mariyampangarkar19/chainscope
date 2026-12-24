@@ -14,27 +14,28 @@ export function BalanceChanges({ tx, cluster }: { tx: DecodedTransaction; cluste
   const owners = [...byOwner.keys()].sort((a, b) => Number(b === tx.perspective) - Number(a === tx.perspective))
 
   return (
-    <Card
-      title={<>What changed</>}
-      aside={
-        <>
-          Read from each wallet's <Term term="balance change">balances</Term> before and after. Fee shown separately.
-        </>
-      }
-    >
+    <Card path="what_changed" aside={`${owners.length} wallet${owners.length === 1 ? '' : 's'}`} title="What changed">
+      <p className="-mt-2 mb-4 text-sm text-muted">
+        Read from each wallet's <Term term="balance change">balances</Term> before and after. The fee is shown separately.
+      </p>
       {owners.length === 0 ? (
-        <p className="text-sm text-muted">No balances changed apart from the network fee.</p>
+        <p className="rounded-lg border-2 border-dashed border-line p-4 text-sm text-muted">
+          No balances changed apart from the network fee.
+        </p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="space-y-2">
           {owners.map((owner) => (
-            <li key={owner} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <li
+              key={owner}
+              className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
               <AddressChip address={owner} label={tx.ctx.label(owner)} cluster={cluster} />
               <div className="flex flex-wrap gap-2">
                 {byOwner.get(owner)!.map((c) => (
                   <span
                     key={c.asset}
-                    className={`rounded-md px-2 py-1 font-mono text-sm ${
-                      c.delta > 0n ? 'bg-green-50 text-gain' : 'bg-red-50 text-loss'
+                    className={`rounded-md border-2 border-ink px-2 py-0.5 font-mono text-sm font-bold ${
+                      c.delta > 0n ? 'bg-cyan' : 'bg-pink'
                     }`}
                   >
                     {signed(c.delta, c.decimals)} {tx.ctx.symbol(c.asset)}

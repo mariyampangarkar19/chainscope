@@ -47,7 +47,7 @@ Chosen to be free to run and fast to build on.
 | Piece | Choice | Why |
 |---|---|---|
 | App | Vite, React 19, TypeScript | Fast builds, typed end to end |
-| Styling | Tailwind CSS v4 | No component library to fight |
+| Styling | Tailwind CSS v4; Bricolage Grotesque + JetBrains Mono (self-hosted via Fontsource) | "Pixel night" theme: window-style panels, steps drawn as chained blocks, pixel-art city drawn in SVG (no image files) |
 | Data | Solana JSON-RPC (`jsonParsed`) called from the browser | No backend and no database for stage 1 |
 | Decoding | Plain TypeScript, pure functions | Easy to test with fixtures, no SDK weight |
 | Tests | Vitest | Same config as Vite |

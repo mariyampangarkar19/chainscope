@@ -1,8 +1,9 @@
 import type { DecodedTransaction } from '../../lib/decode'
 import type { Cluster } from '../../lib/solana/types'
 import { formatSol } from '../../lib/format/amount'
+import { shortAddress } from '../../lib/format/address'
 import { formatDateTime, timeAgo } from '../../lib/format/time'
-import { Badge } from '../ui/Badge'
+import { WindowBar } from '../ui/Card'
 import { Term } from '../ui/Term'
 import { AddressChip } from '../ui/AddressChip'
 
@@ -17,44 +18,49 @@ const KIND_LABEL = {
 
 export function SummaryCard({ tx, cluster }: { tx: DecodedTransaction; cluster: Cluster }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={tx.succeeded ? 'good' : 'bad'}>{tx.succeeded ? 'Succeeded' : 'Failed'}</Badge>
-        {tx.succeeded && <Badge tone="brand">{KIND_LABEL[tx.action.kind]}</Badge>}
-        {cluster === 'devnet' && <Badge>Devnet</Badge>}
-        <span className="text-sm text-muted" title={formatDateTime(tx.blockTime)}>
-          {timeAgo(tx.blockTime)}
-        </span>
-      </div>
-
-      <h1 className="mt-4 text-2xl font-semibold leading-snug tracking-tight sm:text-3xl">{tx.action.headline}</h1>
-      {tx.failure && (
-        <p className="mt-2 text-loss">
-          {tx.failure.stepIndex !== undefined ? `Step ${tx.failure.stepIndex + 1} failed: ` : 'Reason: '}
-          {tx.failure.reason}
+    <section className="panel overflow-hidden">
+      <WindowBar
+        path={`chainscope/tx/${shortAddress(tx.signature, 6)}`}
+        aside={`slot ${tx.slot.toLocaleString('en-US')}`}
+        tone={tx.succeeded ? 'cyan' : 'pink'}
+      />
+      <div className="p-6 sm:p-8">
+        <p className="label text-muted">
+          Transaction · {tx.succeeded ? KIND_LABEL[tx.action.kind] : 'Failed'}
+          {cluster === 'devnet' && ' · devnet'} · {timeAgo(tx.blockTime)}
         </p>
-      )}
+        <h1 className="mt-3 text-3xl font-extrabold leading-[1.02] tracking-tight sm:text-5xl">{tx.action.headline}</h1>
+        {tx.failure && (
+          <p className="mt-4 inline-block rounded-lg border-2 border-ink bg-pink px-3 py-1.5 font-semibold">
+            {tx.failure.stepIndex !== undefined ? `Step ${tx.failure.stepIndex + 1} failed: ` : 'Reason: '}
+            {tx.failure.reason}
+          </p>
+        )}
 
-      <dl className="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-muted">
-            Reading as <span className="font-medium text-ink">"You"</span>
-          </dt>
-          <dd className="mt-0.5">
+        <dl className="mt-7 grid gap-3 sm:grid-cols-3">
+          <Stat n="01" label={<>Reading as “You”</>}>
             <AddressChip address={tx.perspective} cluster={cluster} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted">
-            Network <Term term="fee" />
-          </dt>
-          <dd className="mt-0.5 font-medium">{formatSol(tx.feeLamports, 9)} SOL</dd>
-        </div>
-        <div>
-          <dt className="text-muted">When</dt>
-          <dd className="mt-0.5 font-medium">{formatDateTime(tx.blockTime)}</dd>
-        </div>
-      </dl>
+          </Stat>
+          <Stat n="02" label={<>Network <Term term="fee" /></>} highlight>
+            <span className="text-xl font-extrabold">{formatSol(tx.feeLamports, 9)} SOL</span>
+          </Stat>
+          <Stat n="03" label="When">
+            <span className="font-semibold">{formatDateTime(tx.blockTime)}</span>
+          </Stat>
+        </dl>
+      </div>
     </section>
+  )
+}
+
+function Stat({ n, label, highlight, children }: { n: string; label: React.ReactNode; highlight?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={`rounded-xl border-2 border-ink p-4 ${highlight ? 'bg-cyan' : 'bg-white'}`}>
+      <dt className="label flex gap-2 text-ink/70">
+        <span className="font-bold">{n}</span>
+        <span>{label}</span>
+      </dt>
+      <dd className="mt-2">{children}</dd>
+    </div>
   )
 }

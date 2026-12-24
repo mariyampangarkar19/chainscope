@@ -7,20 +7,28 @@ import { CopyButton } from '../ui/CopyButton'
 
 export function DetailsCard({ tx, cluster, demo }: { tx: DecodedTransaction; cluster: Cluster; demo: boolean }) {
   return (
-    <Card title="Details">
+    <Card path="details" tone="cyan" title="Details">
       <dl className="space-y-3 text-sm">
         <Row label={<Term term="signature" />}>
-          <span className="break-all font-mono">{tx.signature}</span>
+          <span className="break-all font-mono text-xs">{tx.signature}</span>
           <CopyButton value={tx.signature} />
         </Row>
-        <Row label={<Term term="slot" />}>{tx.slot.toLocaleString('en-US')}</Row>
+        <Row label={<Term term="slot" />}>
+          <span className="font-mono">{tx.slot.toLocaleString('en-US')}</span>
+        </Row>
         {tx.computeUnits !== undefined && (
-          <Row label={<Term term="compute units" />}>{tx.computeUnits.toLocaleString('en-US')}</Row>
+          <Row label={<Term term="compute units" />}>
+            <span className="font-mono">{tx.computeUnits.toLocaleString('en-US')}</span>
+          </Row>
         )}
-        {tx.errorText && <Row label="Error">{tx.errorText}</Row>}
+        {tx.errorText && (
+          <Row label="Error code">
+            <span className="break-all font-mono text-xs">{tx.errorText}</span>
+          </Row>
+        )}
         {!demo && (
           <Row label="Also on">
-            <a href={explorerUrl('tx', tx.signature, cluster)} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+            <a href={explorerUrl('tx', tx.signature, cluster)} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">
               Solana Explorer ↗
             </a>
           </Row>
@@ -32,8 +40,8 @@ export function DetailsCard({ tx, cluster, demo }: { tx: DecodedTransaction; clu
 
 function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[9rem_1fr]">
-      <dt className="text-muted">{label}</dt>
+    <div className="grid gap-1 border-b-2 border-dashed border-line pb-3 last:border-0 last:pb-0">
+      <dt className="label text-muted">{label}</dt>
       <dd className="flex flex-wrap items-center gap-2">{children}</dd>
     </div>
   )

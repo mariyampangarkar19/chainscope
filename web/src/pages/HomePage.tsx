@@ -1,63 +1,89 @@
 import { Link } from 'react-router-dom'
 import { SearchBar } from '../components/SearchBar'
+import { WindowBar } from '../components/ui/Card'
 import { DEMOS } from '../fixtures/demo'
 import { useCluster } from '../app/cluster'
 
-const PROMISES = [
-  { title: 'One sentence first', body: 'Every transaction opens with what actually happened, like "You swapped 1 SOL for 187.42 USDC".' },
-  { title: 'Names, not hashes', body: 'Known programs, tokens and your own wallet are named. Long addresses are shortened and one click to copy.' },
-  { title: 'Jargon explained', body: 'Words like slot, fee payer and token account show a plain definition when you hover or tap them.' },
+const STEPS = [
+  { n: '01', text: 'Paste a transaction signature or a wallet address' },
+  { n: '02', text: 'ChainScope reads it straight from the Solana network' },
+  { n: '03', text: 'You get one plain sentence, then every step in words' },
 ]
+
+const TONES = ['bg-cyan', 'bg-pink', 'bg-lilac'] as const
 
 export function HomePage() {
   const [cluster, setCluster] = useCluster()
   return (
-    <div className="space-y-12">
-      <section className="mx-auto max-w-2xl pt-6 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Read any Solana transaction in plain English</h1>
-        <p className="mt-3 text-muted">
-          Block explorers show raw references. ChainScope tells you who paid, what moved, and what each step did.
-        </p>
-        <div className="mt-8 text-left">
-          <SearchBar />
-          <div className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
-            Network:
-            {(['mainnet', 'devnet'] as const).map((c) => (
-              <button
-                key={c}
-                onClick={() => setCluster(c)}
-                className={`rounded-full px-3 py-1 ${cluster === c ? 'bg-brand-soft font-medium text-brand' : 'hover:bg-slate-100'}`}
-              >
-                {c === 'mainnet' ? 'Mainnet' : 'Devnet'}
-              </button>
+    <div className="space-y-14">
+      <section className="panel overflow-hidden">
+        <WindowBar path="chainscope/read/transaction" aside="001" tone="cyan" />
+        <div className="p-6 sm:p-10">
+          <p className="label text-muted">Tool · the readable layer</p>
+          <h1 className="mt-3 text-5xl font-extrabold leading-[0.95] tracking-tighter sm:text-7xl">
+            Read the chain
+            <br />
+            in plain English.
+          </h1>
+          <p className="mt-5 max-w-2xl text-xl leading-snug sm:text-2xl">
+            Explorers show hashes and references. ChainScope tells you who paid, what moved, and what each step did.
+          </p>
+          <div className="mt-8">
+            <SearchBar />
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="label text-muted">Network</span>
+              {(['mainnet', 'devnet'] as const).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCluster(c)}
+                  className={`pill ${cluster === c ? 'bg-cyan' : 'bg-white opacity-60 hover:opacity-100'}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-3 sm:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <div key={s.n} className={`rounded-xl border-2 border-ink p-4 ${i === 1 ? 'bg-cyan' : 'bg-white'}`}>
+                <p className="font-mono text-xs font-bold">{s.n}</p>
+                <p className="mt-2 text-lg font-bold leading-tight">{s.text}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Try a demo (works offline)</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {Object.entries(DEMOS).map(([id, demo]) => (
-            <Link
-              key={id}
-              to={`/tx/${id}`}
-              className="rounded-xl border border-line bg-white p-4 shadow-sm transition hover:border-brand hover:shadow"
-            >
-              <p className="font-medium">{demo.title}</p>
-              <p className="mt-1 font-mono text-xs text-muted">{id}</p>
+        <p className="label mb-4 text-lilac">Try a demo · works offline</p>
+        <div className="grid gap-5 sm:grid-cols-3">
+          {Object.entries(DEMOS).map(([id, demo], i) => (
+            <Link key={id} to={`/tx/${id}`} className="panel group overflow-hidden transition hover:-translate-y-1">
+              <div className={`flex items-center justify-between border-b-2 border-ink px-4 py-2 ${TONES[i % 3]}`}>
+                <span className="font-mono text-xs font-bold">{id}</span>
+                <span className="font-mono text-xs font-bold">00{i + 1}</span>
+              </div>
+              <p className="p-4 text-xl font-extrabold leading-tight tracking-tight">{demo.title}</p>
+              <p className="px-4 pb-4 font-mono text-xs font-bold text-brand group-hover:underline">open →</p>
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="grid gap-6 sm:grid-cols-3">
-        {PROMISES.map((p) => (
-          <div key={p.title}>
-            <h3 className="font-semibold">{p.title}</h3>
-            <p className="mt-1 text-sm text-muted">{p.body}</p>
-          </div>
-        ))}
+      <section className="grid gap-5 sm:grid-cols-2">
+        <div className="panel p-5">
+          <p className="label text-muted">Why it matters</p>
+          <p className="mt-2 text-lg leading-snug">
+            Anyone can check the chain, but only if they can read it. Plain sentences make the public record actually public.
+          </p>
+        </div>
+        <div className="panel p-5">
+          <p className="label text-muted">Remember</p>
+          <p className="mt-2 text-lg leading-snug">
+            Transactions are permanent. ChainScope helps you see what happened. It can't undo anything, and it never asks for keys.
+          </p>
+        </div>
       </section>
     </div>
   )

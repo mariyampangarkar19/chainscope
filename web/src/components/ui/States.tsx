@@ -1,22 +1,33 @@
+import { BlockIcon } from '../scenery/Pixel'
+
 export function Loading({ what }: { what: string }) {
   return (
-    <div className="flex items-center gap-3 py-16 text-muted" role="status">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-      Reading {what} from Solana…
+    <div className="flex items-center gap-3 py-16 font-mono text-sm text-lilac" role="status">
+      <span className="flex gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="animate-pulse" style={{ animationDelay: `${i * 200}ms` }}>
+            <BlockIcon size={2} />
+          </span>
+        ))}
+      </span>
+      Reading {what} from the chain…
     </div>
   )
 }
 
 export function ErrorBox({ title, message, onRetry }: { title: string; message: string; onRetry?: () => void }) {
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-      <p className="font-medium text-red-900">{title}</p>
-      <p className="mt-1 text-sm text-red-800">{message}</p>
-      {onRetry && (
-        <button onClick={onRetry} className="mt-3 rounded-lg bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-red-200 hover:bg-red-100">
-          Try again
-        </button>
-      )}
+    <div className="panel overflow-hidden">
+      <div className="border-b-2 border-ink bg-pink px-4 py-2 font-mono text-xs font-bold">error.log</div>
+      <div className="p-5">
+        <p className="text-xl font-extrabold">{title}</p>
+        <p className="mt-1 text-muted">{message}</p>
+        {onRetry && (
+          <button onClick={onRetry} className="pill mt-4 bg-cyan px-4 py-1 hover:translate-x-px hover:translate-y-px">
+            Try again
+          </button>
+        )}
+      </div>
     </div>
   )
 }

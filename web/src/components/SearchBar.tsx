@@ -31,23 +31,23 @@ export function SearchBar({ compact = false }: { compact?: boolean }) {
           id={compact ? 'search-compact' : 'search'}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={compact ? 'Signature or address' : 'Paste a transaction signature or wallet address'}
+          placeholder={compact ? 'signature or address' : 'paste a transaction signature or wallet address'}
           spellCheck={false}
           autoComplete="off"
-          className={`w-full rounded-lg border border-line bg-white font-mono outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-soft ${
-            compact ? 'px-3 py-1.5 text-sm' : 'px-4 py-3 text-base'
+          className={`w-full rounded-lg border-2 border-ink bg-white font-mono text-ink outline-none placeholder:text-muted/70 focus:bg-[#fbfaff] focus:shadow-[3px_3px_0_#140b33] ${
+            compact ? 'px-3 py-1 text-xs' : 'px-4 py-3.5 text-sm'
           }`}
         />
         <button
           type="submit"
-          className={`shrink-0 rounded-lg bg-brand font-medium text-white transition hover:bg-teal-800 ${
-            compact ? 'px-3 py-1.5 text-sm' : 'px-6 py-3'
+          className={`shrink-0 rounded-lg border-2 border-ink bg-cyan font-extrabold text-ink shadow-[3px_3px_0_#140b33] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#140b33] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none ${
+            compact ? 'px-3 py-1 text-xs' : 'px-6 py-3.5 text-lg'
           }`}
         >
-          {compact ? 'Go' : 'Explain it'}
+          {compact ? 'Go' : 'Decode it →'}
         </button>
       </div>
-      {error && <p className="mt-2 text-sm text-loss">{error}</p>}
+      {error && <p className="mt-2 font-mono text-xs text-pink">{error}</p>}
     </form>
   )
 }

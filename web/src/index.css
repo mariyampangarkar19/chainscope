@@ -1,21 +1,38 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
 @import 'tailwindcss';
 
+/*
+  "Pixel night" theme: chunky grotesk headlines and mono labels on
+  window-style panels, set in a pixel-art city at night.
+*/
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
-  --color-ink: #10231f;
-  --color-muted: #5b6b67;
-  --color-line: #e3e9e7;
-  --color-paper: #f7faf9;
-  --color-brand: #0f766e;
-  --color-brand-soft: #e6f4f1;
-  --color-gain: #15803d;
-  --color-loss: #b42318;
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --color-night: #1a0f45;       /* page sky */
+  --color-night-deep: #120a33;
+  --color-dusk: #2d1a6e;        /* lower sky, bands */
+  --color-ink: #140b33;         /* text and outlines on panels */
+  --color-muted: #5d4f8a;
+  --color-panel: #f4f0ff;       /* panel body */
+  --color-lilac: #c9b6ff;       /* title bars, soft fills */
+  --color-line: #d8ccff;
+  --color-cyan: #7ef2e6;        /* highlight, gains */
+  --color-pink: #f5a8e8;        /* accent */
+  --color-peach: #ffb38a;       /* clouds */
+  --color-moon: #ffe27a;
+  --color-gain: #0d7a5f;
+  --color-loss: #c2185b;
+  --color-brand: #5b2ee0;       /* links */
+  --color-brand-soft: #e7defe;
+  --color-paper: #ebe4ff;
 }
 
 html {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--color-night);
+  color: var(--color-panel);
 }
 
 body {
@@ -24,5 +41,56 @@ body {
 }
 
 ::selection {
-  background: var(--color-brand-soft);
+  background: var(--color-cyan);
+  color: var(--color-ink);
+}
+
+/* A window panel: hard outline and a solid offset shadow, no blur. */
+@utility panel {
+  background: var(--color-panel);
+  color: var(--color-ink);
+  border: 2px solid var(--color-ink);
+  border-radius: 14px;
+  box-shadow: 6px 6px 0 var(--color-night-deep);
+}
+
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+@utility label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@utility pixelated {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(24px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .twinkle { animation: twinkle 2.8s steps(3) infinite; }
+  .drift { animation: drift 9s steps(6) infinite alternate; }
 }

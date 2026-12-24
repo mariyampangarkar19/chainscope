@@ -10,10 +10,10 @@ export function AddressChip({ address, label, cluster }: { address: string; labe
   const named = label && label !== short
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
-      {named && <span className="font-medium">{label}</span>}
+      {named && <span className="font-semibold">{label}</span>}
       <Link
         to={`/address/${address}${clusterQuery(cluster)}`}
-        className="font-mono text-sm text-brand hover:underline"
+        className="rounded bg-brand-soft px-1.5 font-mono text-[0.8rem] text-brand hover:bg-cyan hover:text-ink"
         title={address}
       >
         {short}

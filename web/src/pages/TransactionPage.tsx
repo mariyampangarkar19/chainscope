@@ -40,9 +40,9 @@ export function TransactionPage() {
     return (
       <div className="space-y-4">
         <ErrorBox title="Couldn't load this transaction" message={state.error.message} onRetry={retry} />
-        <p className="text-sm text-muted">
+        <p className="text-sm text-lilac">
           Is it on {cluster === 'mainnet' ? 'devnet' : 'mainnet'} instead?{' '}
-          <Link className="text-brand hover:underline" to={`/tx/${signature}${cluster === 'mainnet' ? '?cluster=devnet' : ''}`}>
+          <Link className="font-semibold text-cyan hover:underline" to={`/tx/${signature}${cluster === 'mainnet' ? '?cluster=devnet' : ''}`}>
             Try {cluster === 'mainnet' ? 'devnet' : 'mainnet'}
           </Link>
         </p>
@@ -52,19 +52,19 @@ export function TransactionPage() {
 
   const tx = decoded!
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {demo && (
-        <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
-          Demo data: a sample transaction in the real format, with placeholder wallet addresses.
+        <p className="label inline-block rounded-full border-2 border-ink bg-moon px-4 py-1 font-bold text-ink">
+          Demo data · real format · placeholder wallets
         </p>
       )}
       <SummaryCard tx={tx} cluster={cluster} />
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="space-y-6">
+      <div className="grid gap-7 lg:grid-cols-[3fr_2fr]">
+        <div className="space-y-7">
           <BalanceChanges tx={tx} cluster={cluster} />
           <StepsTimeline tx={tx} />
         </div>
-        <div className="space-y-6">
+        <div className="space-y-7">
           <DetailsCard tx={tx} cluster={cluster} demo={demo} />
           <AccountsTable tx={tx} cluster={cluster} />
         </div>
