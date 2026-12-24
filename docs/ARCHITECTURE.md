@@ -1,174 +1,69 @@
 # ChainScope: architecture
 
-Status: locked for v1 (Nov 2026). Changes go through a short decision record in `docs/decisions/`.
+Status: stage 1 (Dec 2026). The earlier plan (a Python ingestion and anomaly-detection pipeline) is now roadmap stages 3 to 5; see [decision 0001](decisions/0001-readable-transactions-first.md).
 
-## Principles this design follows
+## The problem
 
-1. **Separation of concerns.** HTTP handling, business logic, LLM calls and data access live in separate layers. A route never talks to the database or the model directly.
-2. **Dependencies point inward.** `domain` knows nothing about FastAPI, Postgres or any LLM vendor. Outer layers (API, adapters) depend on inner ones, never the reverse.
-3. **Ports and adapters.** Every external system (database, LLM, third-party API) sits behind a small interface, so it can be swapped or faked in tests.
-4. **The LLM is an untrusted component.** Its output is validated by ordinary code before anything acts on it. Safety rules are enforced in code, not in prompts.
-5. **Stateless services, state in the database.** Any process can be restarted or scaled without losing work.
-6. **Idempotent writes.** Reprocessing the same input never creates duplicates.
-7. **Observable by default.** Every request and every model or tool call is logged with latency and cost.
-8. **Start as a modular monolith.** One deployable service with clear module boundaries; split out a service only when a real need appears.
+A Solana transaction is stored as references: a list of account addresses, a list of instructions that point into that list by position, and before-and-after balances keyed by position too. Explorers show this faithfully, which is exactly why it is confusing. Reading one means holding a dozen 44-character addresses in your head and knowing that a "token account" is not a wallet.
 
-## Technology decisions
+ChainScope resolves the references for the reader.
 
-| Layer | Choice | Why |
-|---|---|---|
-| Backend language | Python 3.12 | Data and ML tooling; shared with the other projects |
-| API | FastAPI | Async, typed |
-| Chain access | Solana RPC provider with parsed transactions and webhooks (Helius or similar), behind a `ChainSource` port | Avoids running a node; provider is swappable |
-| Storage | PostgreSQL 16, raw table partitioned by month | Relational joins for counterparties; partitions keep the big table manageable |
-| Analytics | DuckDB reading from Postgres for feature jobs | Fast columnar aggregates without another server |
-| Jobs | A Postgres-backed queue with a worker process (`SELECT ... FOR UPDATE SKIP LOCKED`) | No extra infrastructure in v1 |
-| Detection | Rules plus scikit-learn Isolation Forest | Explainable first, statistical second |
-| Explanations | Claude API behind an `LLMClient` port | Writes reasons from computed features only |
-| Frontend | TypeScript, Next.js, Tailwind, a force-graph library | Dashboard and flow graph |
-| Delivery | Docker Compose (api, worker, db), GitHub Actions, a small VPS or Fly.io | One command to run everything |
+## Principles
 
-## System context
+1. **Balances are the source of truth.** What a wallet gained or lost is computed from `preBalances`/`postBalances` and the token balance lists, not from instruction data. That works for every program, decoded or not.
+2. **Instructions add the story.** Decoders turn known instructions into sentences. Unknown ones still show their program and are never hidden.
+3. **Decoding is pure.** `decodeTransaction(rawTx, perspective)` takes RPC JSON and returns everything the UI shows. No network, no React, so it is tested with fixtures.
+4. **Amounts are integers.** Raw units stay `bigint` until formatting. Floats never touch token amounts.
+5. **Names over hashes, hashes never lost.** Every short address links to its page and copies in full; the raw JSON is one click away.
+6. **No backend until one is needed.** The browser calls a Solana RPC endpoint directly. A server arrives only with a feature that needs one (caching, an API key that must stay secret, scheduled jobs).
+
+## Data flow
 
 ```mermaid
 flowchart LR
-    RPC[Solana RPC provider] -->|backfill, webhooks| ING[Ingestor]
-    ING --> RAW[(raw_tx)]
-    RAW --> NORM[Normaliser]
-    NORM --> EV[(events)]
-    EV --> FEAT[Feature jobs]
-    FEAT --> DET[Detectors]
-    EV --> SCR[Screening]
-    DET & SCR --> AL[(alerts)]
-    AL --> EXP[Explainer]
-    EV & AL --> API[FastAPI] --> UI[Dashboard]
+    U[Signature or address] --> P[Page]
+    P -->|getTransaction jsonParsed| RPC[(Solana RPC)]
+    RPC --> D[decodeTransaction]
+    REG[Registry: programs, tokens] --> D
+    D --> S[Summary sentence]
+    D --> B[Balance changes]
+    D --> ST[Steps + inner steps]
+    D --> A[Accounts + roles]
+    S & B & ST & A --> UI[Transaction page]
 ```
 
-The pipeline is a classic **raw, then clean, then derived** layout: raw data is kept exactly as received, so the normaliser can be fixed and rerun without re-fetching anything.
+## Inside the decoder (`web/src/lib/decode`)
 
-## Repository structure
-
-```
-chainscope/
-  backend/
-    app/
-      api/            # routers: wallets, graph, alerts, screen
-      domain/         # Event, WalletProfile, Alert, detector interfaces
-      ingest/         # backfill.py, webhook.py, cursor handling
-      normalise/      # one parser per transaction kind (transfer, swap, program call)
-      features/       # per-wallet feature jobs
-      detect/         # rules/, isolation_forest.py, screening.py
-      explain/        # prompt + number-check
-      adapters/
-        chain/        # ChainSource port + provider implementation + fixture replay
-        prices/       # PriceSource port
-        llm/
-        repo/
-      jobs/           # queue, worker, schedules
-      core/
-    migrations/
-    tests/            # fixtures of real transactions; replay tests
-  frontend/
-  evals/              # synthetic anomaly injection, precision/recall
-  docs/
-  infra/
-```
-
-## Database plan
-
-```sql
-CREATE TABLE wallets (
-  address       text PRIMARY KEY,            -- base58
-  label         text,
-  kind          text NOT NULL DEFAULT 'wallet' CHECK (kind IN ('wallet','program','exchange')),
-  tracked       boolean NOT NULL DEFAULT false,
-  tracked_since timestamptz,
-  backfill_cursor text                       -- last signature processed
-);
-
-CREATE TABLE raw_tx (                        -- exactly what the provider returned
-  signature     text NOT NULL,
-  slot          bigint NOT NULL,
-  block_time    timestamptz NOT NULL,
-  payload       jsonb NOT NULL,
-  ingested_at   timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (signature, block_time)
-) PARTITION BY RANGE (block_time);           -- one partition per month
-
-CREATE TABLE tokens (
-  mint          text PRIMARY KEY,
-  symbol        text,
-  decimals      smallint NOT NULL
-);
-
-CREATE TABLE events (                        -- one row per value movement
-  id            bigserial PRIMARY KEY,
-  signature     text NOT NULL,
-  ix_index      smallint NOT NULL,           -- position inside the transaction
-  kind          text NOT NULL CHECK (kind IN ('transfer','swap','program_call')),
-  from_address  text,
-  to_address    text,
-  mint          text REFERENCES tokens(mint),
-  amount        numeric(38,0) NOT NULL,      -- raw units; never floats
-  usd_value     numeric(20,4),
-  program_id    text,
-  block_time    timestamptz NOT NULL,
-  UNIQUE (signature, ix_index)               -- makes reprocessing idempotent
-);
-CREATE INDEX ON events (from_address, block_time DESC);
-CREATE INDEX ON events (to_address, block_time DESC);
-
-CREATE TABLE wallet_features (
-  address       text NOT NULL REFERENCES wallets(address),
-  window_start  timestamptz NOT NULL,
-  window_size   interval NOT NULL,
-  features      jsonb NOT NULL,              -- volume, counterparties, velocity, token mix
-  PRIMARY KEY (address, window_start, window_size)
-);
-
-CREATE TABLE sanctioned_addresses (
-  address       text PRIMARY KEY,
-  source        text NOT NULL,
-  listed_at     date
-);
-
-CREATE TABLE alerts (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  address       text NOT NULL REFERENCES wallets(address),
-  detector      text NOT NULL,
-  score         numeric(6,4) NOT NULL,
-  evidence      jsonb NOT NULL,              -- signatures and the feature values that fired
-  explanation   text,
-  status        text NOT NULL DEFAULT 'open' CHECK (status IN ('open','dismissed','confirmed')),
-  created_at    timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX ON alerts (address, created_at DESC);
-
-CREATE TABLE jobs (
-  id            bigserial PRIMARY KEY,
-  kind          text NOT NULL,
-  payload       jsonb NOT NULL,
-  status        text NOT NULL DEFAULT 'queued',
-  attempts      smallint NOT NULL DEFAULT 0,
-  run_after     timestamptz NOT NULL DEFAULT now()
-);
-```
-
-Rules: token amounts are stored as integers in raw units; `UNIQUE (signature, ix_index)` and upserts make every stage safe to rerun; `raw_tx` partitions older than the retention window can be dropped or archived to Parquet.
-
-## API
-
-| Method and path | Purpose |
+| File | Job |
 |---|---|
-| `POST /wallets` | Track an address and queue its backfill |
-| `GET /wallets/{address}/profile` | Features and activity over time |
-| `GET /wallets/{address}/graph?depth=` | Counterparty flow graph |
-| `GET /alerts`, `PATCH /alerts/{id}` | List, dismiss or confirm |
-| `POST /screen` | Check addresses against the sanctions list |
-| `POST /webhooks/chain` | Provider webhook, signature verified |
+| `context.ts` | `DecodeContext`: who "You" is, which accounts are token accounts and who owns them (from balances, and from create/initialize instructions for accounts opened and closed in the same transaction), and `label(address)` |
+| `balances.ts` | Net change per wallet and asset. Token accounts fold into their owner; the fee is added back to the fee payer and shown separately; wrapped SOL is not counted twice |
+| `instructions.ts` | One sentence per instruction for System, Token, Token-2022, Associated Token Account, Memo and Compute Budget (decoded from raw bytes); inner instructions attached to their parent |
+| `classify.ts` | Picks the headline: swap, sent, received, setup, failed or other. Wrapped SOL counts as SOL; SOL movements under 0.01 are treated as rent or dust |
+| `index.ts` | `decodeTransaction()` plus failure explanation (which step, and the clearest log line) |
 
-## Key decisions
+### Adding a program
 
-- **Tracked set, not the whole chain.** Full indexing needs infrastructure this project does not need to prove its point.
-- **Keep raw data.** Parsers will be wrong at first; replaying from `raw_tx` is cheaper than re-fetching.
-- **The explainer never computes.** It receives computed features and may only restate them; a check rejects any number not in its input.
+1. Add its address to `registry/programs.ts` with a one-line blurb. That alone names it everywhere.
+2. If the RPC parses it (`ix.program` is set), add a `describeX(type, info, ctx)` in `instructions.ts`.
+3. If it doesn't, decode `ix.data` (base58) the way Compute Budget is decoded, ideally from the program's published IDL.
+4. Add a fixture and a test in `decode.test.ts`.
+
+## UI (`web/src`)
+
+- **Routes** (hash-based for static hosting): `/`, `/tx/:signature`, `/address/:address`. The network is `?cluster=devnet`; reading from another wallet's side is `?as=<address>`.
+- **Transaction page:** summary card, What changed, Step by step, Details, Accounts involved, then logs and raw JSON folded away.
+- **Address page:** the 25 most recent signatures; each opens the transaction from that wallet's side.
+- **Glossary:** `lib/glossary.ts` holds one-sentence definitions; `<Term term="slot" />` renders the word with its definition on hover, focus or tap.
+- **Demos:** `fixtures/demo.ts` holds three transactions in real RPC shape (transfer with memo, Jupiter swap, failed swap) with placeholder wallets, so the app and tests run offline.
+
+## Costs
+
+Stage 1 costs nothing to run: static hosting on GitHub Pages and the public RPC. The public RPC is rate limited, so heavy use moves to a free-tier provider key via `VITE_RPC_URL_MAINNET`. A key in a static site is visible to users, so once a paid key is used, a small proxy (a Cloudflare Worker on the free plan) should hold it.
+
+## Later stages
+
+- **Stage 2:** token metadata (Metaplex) and a token list for names and logos; USD values from a price API; decoders for the most-used DEX and NFT programs.
+- **Stage 3:** wallet history as a readable feed; needs paging and caching, so likely the first small backend (Cloudflare Worker + KV or a Postgres free tier).
+- **Stage 4:** optional LLM explanation. The model receives only computed facts and a code check rejects any number not in its input.
+- **Stage 5:** the original intelligence plan: tracked wallets, feature jobs, anomaly flags with evidence. The schema sketch from v0 of this document is kept in git history.
