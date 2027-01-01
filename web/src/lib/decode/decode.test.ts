@@ -50,4 +50,14 @@ describe('decodeTransaction', () => {
     expect(d.action.kind).toBe('transfer-in')
     expect(d.action.headline).toBe('You received 0.5 SOL from Demo…xxx1.')
   })
+
+  it('keeps a small SOL payment instead of treating it as dust', () => {
+    const small = structuredClone(demoTransfer)
+    const ix = small.transaction.message.instructions[1]
+    if (typeof ix.parsed === 'object' && ix.parsed) ix.parsed.info.lamports = 5_000_000
+    small.meta!.postBalances = [2_394_985_000, 105_000_000, 1, 1, 1]
+    const d = decodeTransaction(small)
+    expect(d.action.kind).toBe('transfer-out')
+    expect(d.action.headline).toBe('You sent 0.005 SOL to Demo…xxx2.')
+  })
 })

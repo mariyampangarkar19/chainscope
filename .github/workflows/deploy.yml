@@ -1,9 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Run by hand from the Actions tab once Pages is switched on
-# (Settings > Pages > Source: GitHub Actions). Change to `push` on main
-# later if every merge should go live.
+# Every merge to main goes live. It can also be run by hand from the
+# Actions tab. Needs Settings > Pages > Source: GitHub Actions (done).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

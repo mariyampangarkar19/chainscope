@@ -16,7 +16,10 @@ export function AddressPage() {
   const [cluster] = useCluster()
   const name = programName(address) ?? tokenSymbol(address)
 
-  const [state, retry] = useAsync(() => getSignaturesForAddress(cluster, address, 25), [address, cluster])
+  const [state, retry] = useAsync(
+    async () => (looksLikeAddress(address) ? getSignaturesForAddress(cluster, address, 25) : []),
+    [address, cluster],
+  )
 
   if (!looksLikeAddress(address)) {
     return <ErrorBox title="That doesn't look like a Solana address" message="Addresses are 32 to 44 characters long." />

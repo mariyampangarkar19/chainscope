@@ -6,7 +6,7 @@ Block explorers show what the chain stores: base58 hashes, program IDs, token ac
 
 ![ChainScope explaining a swap](docs/screenshots/swap.png)
 
-> **Status:** stage 1 foundation (Dec 2026). The transaction reader works against live Solana data and three offline demos. See [Roadmap](#roadmap).
+> **Live:** https://mariyampangarkar19.github.io/chainscope/ · **Status:** stage 1 foundation. Reads live Solana data, plus three offline demos. See [Roadmap](#roadmap).
 
 ## What it does today
 
