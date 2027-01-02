@@ -49,7 +49,7 @@ export interface TransactionMeta {
 export interface ParsedTransaction {
   slot: number
   blockTime: number | null // unix seconds
-  version?: number | 'legacy'
+  version?: number | 'legacy' // 'legacy', 0, or 1 (mainnet's newer format)
   meta: TransactionMeta | null
   transaction: {
     signatures: string[]
