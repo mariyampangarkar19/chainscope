@@ -14,7 +14,8 @@ export interface Action {
   via?: string
 }
 
-// Below this, SOL movements are rent deposits or dust, not a real payment.
+// Below this, a SOL movement that sits next to token movements is treated as
+// rent for token accounts rather than a payment.
 const DUST_LAMPORTS = 10_000_000n // 0.01 SOL
 
 const asSol = (asset: string) => (asset === WRAPPED_SOL_MINT ? NATIVE_SOL : asset)
@@ -32,10 +33,13 @@ function merge(changes: BalanceChange[]): BalanceChange[] {
     if (existing) existing.delta += c.delta
     else byAsset.set(asset, { ...c, asset })
   }
-  return [...byAsset.values()].filter((c) => {
-    if (c.delta === 0n) return false
-    if (c.asset === NATIVE_SOL) return c.delta > DUST_LAMPORTS || c.delta < -DUST_LAMPORTS
-    return true
+  const moved = [...byAsset.values()].filter((c) => c.delta !== 0n)
+  // A tiny SOL movement next to token movements is rent for new token
+  // accounts, not a payment. On its own, it is a real (small) payment.
+  const hasTokens = moved.some((c) => c.asset !== NATIVE_SOL)
+  return moved.filter((c) => {
+    if (c.asset !== NATIVE_SOL || !hasTokens) return true
+    return c.delta > DUST_LAMPORTS || c.delta < -DUST_LAMPORTS
   })
 }
 

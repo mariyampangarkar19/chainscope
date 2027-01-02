@@ -6,7 +6,7 @@ Block explorers show what the chain stores: base58 hashes, program IDs, token ac
 
 ![ChainScope explaining a swap](docs/screenshots/swap.png)
 
-> **Status:** stage 1 foundation (Dec 2026). The transaction reader works against live Solana data and three offline demos. See [Roadmap](#roadmap).
+> **Live:** https://mariyampangarkar19.github.io/chainscope/ · **Status:** stage 1 foundation. Reads live Solana data, plus three offline demos. See [Roadmap](#roadmap).
 
 ## What it does today
 
@@ -29,7 +29,14 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-No keys or accounts needed. It uses the public Solana RPC, which is free but rate limited. To use a provider key (Helius, QuickNode and others have free tiers), copy `web/.env.example` to `web/.env.local` and fill in the URL.
+The demos need nothing. **Live transactions need an RPC endpoint that accepts browser requests:** the free public mainnet endpoint answers `403 Access forbidden` to any request sent from a web page.
+
+1. Create a free [Helius](https://www.helius.dev) account and copy the mainnet RPC URL (it contains your key).
+2. In the Helius dashboard, add an access control rule that only allows `mariyampangarkar19.github.io` (and `localhost` for development). The URL ships inside the site, so this rule is what keeps the key from being reused elsewhere.
+3. Local: copy `web/.env.example` to `web/.env.local` and set `VITE_RPC_URL_MAINNET`.
+4. Live site: add a repository variable `RPC_URL_MAINNET` (Settings > Secrets and variables > Actions > Variables). The deploy workflow passes it to the build.
+
+For stronger protection later, put the key behind a small proxy (Helius publishes an open-source one for Cloudflare Workers) and point `RPC_URL_MAINNET` at the proxy.
 
 | Command | What it does |
 |---|---|

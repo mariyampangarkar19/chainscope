@@ -24,7 +24,12 @@ export class RpcError extends Error {
 
 let nextId = 1
 
-async function call<T>(cluster: Cluster, method: string, params: unknown[]): Promise<T> {
+/** Highest transaction format ChainScope can read. */
+export const MAX_TX_VERSION = 1
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function call<T>(cluster: Cluster, method: string, params: unknown[], attempt = 0): Promise<T> {
   let res: Response
   try {
     res = await fetch(endpointFor(cluster), {
@@ -35,20 +40,40 @@ async function call<T>(cluster: Cluster, method: string, params: unknown[]): Pro
   } catch {
     throw new RpcError('Could not reach the Solana network. Check your connection and try again.')
   }
-  if (res.status === 429) {
-    throw new RpcError('The public Solana endpoint is busy (rate limited). Wait a few seconds and retry.', 429)
-  }
-  if (!res.ok) throw new RpcError(`The Solana endpoint answered ${res.status}.`, res.status)
 
-  const body = (await res.json()) as { result?: T; error?: { code: number; message: string } }
+  const body = (await res.json().catch(() => ({}))) as { result?: T; error?: { code: number; message: string } }
+  // The public endpoint rate limits hard, sometimes as HTTP 429 and sometimes
+  // as a JSON-RPC error with code 429. Back off and retry twice before giving up.
+  const limited = res.status === 429 || body.error?.code === 429
+  if (limited && attempt < 2) {
+    await sleep(1500 * (attempt + 1))
+    return call(cluster, method, params, attempt + 1)
+  }
+  if (limited) {
+    throw new RpcError('The free public Solana endpoint is busy right now. Wait a few seconds and try again.', 429)
+  }
+  // The free public mainnet endpoint refuses requests that come from a web
+  // page (it checks the Origin header). A browser app needs its own endpoint.
+  if (res.status === 403 || body.error?.code === 403) {
+    throw new RpcError(
+      "The free public Solana server doesn't accept requests from websites. ChainScope needs its own RPC endpoint to read live transactions. The demos still work.",
+      403,
+    )
+  }
+  if (body.error?.code === -32015) {
+    throw new RpcError('This transaction uses a newer format than ChainScope can read yet.', -32015)
+  }
   if (body.error) throw new RpcError(body.error.message, body.error.code)
+  if (!res.ok) throw new RpcError(`The Solana endpoint answered ${res.status}.`, res.status)
   return body.result as T
 }
 
 export function getTransaction(cluster: Cluster, signature: string) {
   return call<ParsedTransaction | null>(cluster, 'getTransaction', [
     signature,
-    { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+    // Mainnet now carries version 1 transactions; asking for less makes the
+    // RPC refuse them with error -32015.
+    { encoding: 'jsonParsed', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'confirmed' },
   ])
 }
 

@@ -49,7 +49,7 @@ export interface TransactionMeta {
 export interface ParsedTransaction {
   slot: number
   blockTime: number | null // unix seconds
-  version?: number | 'legacy'
+  version?: number | 'legacy' // 'legacy', 0, or 1 (mainnet's newer format)
   meta: TransactionMeta | null
   transaction: {
     signatures: string[]
@@ -57,6 +57,14 @@ export interface ParsedTransaction {
       accountKeys: ParsedAccountKey[]
       instructions: ParsedInstruction[]
       recentBlockhash: string
+      /**
+       * Version 1 transactions carry their compute budget here instead of as
+       * Compute Budget instructions.
+       */
+      transactionConfig?: {
+        computeUnitLimit?: number | null
+        priorityFee?: number | null // micro-lamports per compute unit
+      }
     }
   }
 }

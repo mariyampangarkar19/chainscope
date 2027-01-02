@@ -1,9 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Run by hand from the Actions tab once Pages is switched on
-# (Settings > Pages > Source: GitHub Actions). Change to `push` on main
-# later if every merge should go live.
+# Every merge to main goes live. It can also be run by hand from the
+# Actions tab. Needs Settings > Pages > Source: GitHub Actions (done).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,12 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+        env:
+          # Repository variable (Settings > Secrets and variables > Actions >
+          # Variables). A browser app's RPC URL is public by nature, so lock
+          # the key to this site's domain in the provider's dashboard.
+          VITE_RPC_URL_MAINNET: ${{ vars.RPC_URL_MAINNET }}
+          VITE_RPC_URL_DEVNET: ${{ vars.RPC_URL_DEVNET }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

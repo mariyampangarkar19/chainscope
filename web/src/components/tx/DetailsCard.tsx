@@ -21,6 +21,16 @@ export function DetailsCard({ tx, cluster, demo }: { tx: DecodedTransaction; clu
             <span className="font-mono">{tx.computeUnits.toLocaleString('en-US')}</span>
           </Row>
         )}
+        {tx.budget?.computeUnitLimit !== undefined && (
+          <Row label="Compute limit">
+            <span className="font-mono">{tx.budget.computeUnitLimit.toLocaleString('en-US')}</span>
+          </Row>
+        )}
+        {tx.budget?.priorityFee !== undefined && (
+          <Row label={<Term term="priority tip" />}>
+            <span className="font-mono">{tx.budget.priorityFee.toLocaleString('en-US')} micro-lamports / unit</span>
+          </Row>
+        )}
         {tx.errorText && (
           <Row label="Error code">
             <span className="break-all font-mono text-xs">{tx.errorText}</span>
