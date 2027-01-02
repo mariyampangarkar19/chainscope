@@ -3,6 +3,7 @@ import { SearchBar } from '../components/SearchBar'
 import { NightSky } from '../components/scenery/NightSky'
 import { Skyline } from '../components/scenery/Skyline'
 import { BlockIcon } from '../components/scenery/Pixel'
+import { ErrorBoundary } from './ErrorBoundary'
 
 export function Layout() {
   const { pathname } = useLocation()
@@ -25,7 +26,9 @@ export function Layout() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <footer className="mt-10">
         <p className="label px-4 pb-4 text-center text-lilac">

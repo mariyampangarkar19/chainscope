@@ -31,8 +31,19 @@ export interface DecodedTransaction {
   steps: Step[]
   accounts: AccountRow[]
   computeUnits?: number
+  /** Compute limit and priority tip set in a version 1 transaction's header. */
+  budget?: { computeUnitLimit?: number; priorityFee?: number }
   logs: string[]
   ctx: DecodeContext
+}
+
+function readBudget(config: ParsedTransaction['transaction']['message']['transactionConfig']) {
+  if (!config) return undefined
+  const budget = {
+    computeUnitLimit: config.computeUnitLimit ?? undefined,
+    priorityFee: config.priorityFee ?? undefined,
+  }
+  return budget.computeUnitLimit === undefined && budget.priorityFee === undefined ? undefined : budget
 }
 
 /** Finds which step failed and the clearest reason the logs give. */
@@ -86,6 +97,7 @@ export function decodeTransaction(tx: ParsedTransaction, perspective?: string): 
     steps: describeSteps(message.instructions, meta?.innerInstructions, ctx),
     accounts,
     computeUnits: meta?.computeUnitsConsumed,
+    budget: readBudget(message.transactionConfig),
     logs: meta?.logMessages ?? [],
     ctx,
   }

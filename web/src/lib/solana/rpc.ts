@@ -52,6 +52,14 @@ async function call<T>(cluster: Cluster, method: string, params: unknown[], atte
   if (limited) {
     throw new RpcError('The free public Solana endpoint is busy right now. Wait a few seconds and try again.', 429)
   }
+  // The free public mainnet endpoint refuses requests that come from a web
+  // page (it checks the Origin header). A browser app needs its own endpoint.
+  if (res.status === 403 || body.error?.code === 403) {
+    throw new RpcError(
+      "The free public Solana server doesn't accept requests from websites. ChainScope needs its own RPC endpoint to read live transactions. The demos still work.",
+      403,
+    )
+  }
   if (body.error?.code === -32015) {
     throw new RpcError('This transaction uses a newer format than ChainScope can read yet.', -32015)
   }

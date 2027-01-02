@@ -57,6 +57,14 @@ export interface ParsedTransaction {
       accountKeys: ParsedAccountKey[]
       instructions: ParsedInstruction[]
       recentBlockhash: string
+      /**
+       * Version 1 transactions carry their compute budget here instead of as
+       * Compute Budget instructions.
+       */
+      transactionConfig?: {
+        computeUnitLimit?: number | null
+        priorityFee?: number | null // micro-lamports per compute unit
+      }
     }
   }
 }

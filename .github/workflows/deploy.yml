@@ -33,6 +33,12 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+        env:
+          # Repository variable (Settings > Secrets and variables > Actions >
+          # Variables). A browser app's RPC URL is public by nature, so lock
+          # the key to this site's domain in the provider's dashboard.
+          VITE_RPC_URL_MAINNET: ${{ vars.RPC_URL_MAINNET }}
+          VITE_RPC_URL_DEVNET: ${{ vars.RPC_URL_DEVNET }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

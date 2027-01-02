@@ -4,6 +4,7 @@ import { getTransaction, RpcError } from '../lib/solana/rpc'
 import { decodeTransaction } from '../lib/decode'
 import { DEMOS, isDemoId } from '../fixtures/demo'
 import { useCluster } from '../app/cluster'
+import { looksLikeAddress } from '../lib/format/address'
 import { useAsync } from '../app/useAsync'
 import { Loading, ErrorBox } from '../components/ui/States'
 import { SummaryCard } from '../components/tx/SummaryCard'
@@ -16,7 +17,8 @@ import { TechnicalView } from '../components/tx/TechnicalView'
 export function TransactionPage() {
   const { signature = '' } = useParams()
   const [params] = useSearchParams()
-  const perspective = params.get('as') ?? undefined
+  const as = params.get('as')
+  const perspective = as && looksLikeAddress(as) ? as : undefined
   const [cluster] = useCluster()
   const demo = isDemoId(signature)
 
@@ -30,10 +32,17 @@ export function TransactionPage() {
     [signature, cluster],
   )
 
-  const decoded = useMemo(
-    () => (state.status === 'done' ? decodeTransaction(state.data, perspective) : undefined),
-    [state, perspective],
-  )
+  // The decoder reads untrusted, ever-changing chain data. If it trips on a
+  // shape it has not seen, show the raw data instead of a blank page.
+  const decoded = useMemo(() => {
+    if (state.status !== 'done') return undefined
+    try {
+      return { ok: true as const, tx: decodeTransaction(state.data, perspective) }
+    } catch (error) {
+      console.error('ChainScope could not decode this transaction', error)
+      return { ok: false as const }
+    }
+  }, [state, perspective])
 
   if (state.status === 'loading') return <Loading what="the transaction" />
   if (state.status === 'error') {
@@ -50,7 +59,18 @@ export function TransactionPage() {
     )
   }
 
-  const tx = decoded!
+  if (!decoded?.ok) {
+    return (
+      <div className="space-y-4">
+        <ErrorBox
+          title="This one is too new for ChainScope"
+          message="The transaction loaded, but ChainScope couldn't read its structure yet. The raw data is below."
+        />
+        <pre className="panel max-h-[32rem] overflow-auto p-4 font-mono text-xs">{JSON.stringify(state.data, null, 2)}</pre>
+      </div>
+    )
+  }
+  const tx = decoded.tx
   return (
     <div className="space-y-7">
       {demo && (

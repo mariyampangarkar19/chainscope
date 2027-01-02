@@ -35,3 +35,10 @@ describe('rpc', () => {
     await expect(getTransaction('mainnet', 'sig')).rejects.toBeInstanceOf(RpcError)
   })
 })
+
+describe('browser access', () => {
+  it('explains when the public endpoint refuses web pages', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => reply(403, { error: { code: 403, message: 'Access forbidden' } })))
+    await expect(getTransaction('mainnet', 'sig')).rejects.toThrow(/doesn't accept requests from websites/)
+  })
+})
